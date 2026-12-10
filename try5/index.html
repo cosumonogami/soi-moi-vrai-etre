@@ -21,7 +21,7 @@
     background: var(--paper); color: var(--ink);
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   }
-  #app { display: flex; flex-direction: column; height: 100dvh; max-width: 760px; margin: 0 auto; touch-action: none; }
+  #app { position: relative; display: flex; flex-direction: column; height: 100dvh; max-width: 760px; margin: 0 auto; touch-action: none; }
 
   #top {
     display: flex; align-items: center; gap: 6px;
@@ -142,12 +142,42 @@
   }
   .tab.on::before { opacity: 1; }
 
+  /* ---- 写真の位置合わせ。写真を動かして、瞳を2つの丸に合わせる。 */
+  #align { position: absolute; inset: 0; z-index: 20; overflow: hidden; background: #221b17; color: #fff; }
+  #align[hidden] { display: none; }
+  #al-view { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
+  #al-photo { position: absolute; left: 0; top: 0; }
+  .al-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; max-width: none; }
+  #al-guide { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #al-top, #al-bottom { position: absolute; left: 0; right: 0; text-align: center; pointer-events: none; }
+  #al-top {
+    top: 0; padding: calc(18px + env(safe-area-inset-top)) 16px 30px;
+    background: linear-gradient(#221b17, #221b17 70%, rgba(34, 27, 23, 0));
+  }
+  #al-top b { display: block; font-size: 15px; font-weight: 600; letter-spacing: .02em; }
+  #al-top span { font-size: 12px; opacity: .72; }
+  #al-bottom {
+    bottom: 0; padding: 44px 20px calc(16px + env(safe-area-inset-bottom));
+    background: linear-gradient(rgba(34, 27, 23, 0), #221b17 26%, #221b17);
+  }
+  #al-bottom button { pointer-events: auto; font: inherit; cursor: pointer; transition: transform .09s ease-out, background-color .15s ease; }
+  .al-row { display: flex; gap: 12px; justify-content: center; }
+  .al-btn {
+    min-width: 132px; height: 46px; padding: 0 18px; border-radius: 23px; font-size: 15px; color: #fff;
+    border: 1px solid rgba(255, 255, 255, .55); background: none;
+  }
+  .al-btn.go { border-color: var(--accent); background: var(--accent); font-weight: 600; }
+  .al-btn:active { transform: scale(.95); background: rgba(255, 255, 255, .12); }
+  .al-btn.go:active { background: #ad7039; }
+  .al-link { margin-top: 12px; padding: 8px 14px; border: 0; background: none; font-size: 12.5px; color: rgba(255, 255, 255, .72); }
+  .al-link:active { color: #fff; }
+
   @media (prefers-reduced-motion: reduce) {
     #strip.in, #hint.in { animation: none; }
     .tab::before, .seg .pill { transition: none; }
   }
 </style>
-  <script type="module" crossorigin src="./assets/ui-ttE5QuaZ.js"></script>
+  <script type="module" crossorigin src="./assets/ui-BMsWpYLv.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/geometry-CMKtOjPL.js">
 </head>
 <body>
@@ -186,6 +216,18 @@
     <button class="tab" id="tab-tune">整える</button>
     <button class="tab" id="tab-cmp">くらべる</button>
   </nav>
+
+  <section id="align" hidden>
+    <div id="al-view"><div id="al-photo"></div><svg id="al-guide" aria-hidden="true"></svg></div>
+    <header id="al-top"><b>瞳を2つの丸に合わせてください</b><span>指1本で動かす　指2本で拡大・回転</span></header>
+    <footer id="al-bottom">
+      <div class="al-row">
+        <button class="al-btn" id="al-other">別の写真</button>
+        <button class="al-btn go" id="al-ok">決定</button>
+      </div>
+      <button class="al-link" id="al-sample">見本の顔に戻す</button>
+    </footer>
+  </section>
 
   <input type="file" id="file" accept="image/*" hidden>
 </div>

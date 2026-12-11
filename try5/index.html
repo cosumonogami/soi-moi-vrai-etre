@@ -39,6 +39,9 @@
     transition: transform .09s ease-out, background-color .15s ease, color .2s ease, opacity .15s ease;
   }
   .btn:not([disabled]):active { background: #e6d9cb; transform: scale(.93); }
+  /* 入・切を切り替えるボタン。入っている間は色が付く。 */
+  .btn.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .btn.on:not([disabled]):active { background: #ad7039; }
   .btn.round { width: 38px; padding: 0; font-size: 18px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
 
   #stage { position: relative; flex: 1; min-height: 0; background: #e7dfd6; overflow: hidden; }
@@ -76,6 +79,8 @@
   }
   #hint { margin: 0; font-size: 12.5px; color: var(--muted); text-align: center; min-height: 19px; }
   #strip { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 8px; }
+  .row.tight { gap: 6px; align-items: center; }
+  .row.tight .seg button { min-width: 78px; }
   .row { position: relative; display: flex; gap: 8px; overflow-x: auto; padding: 3px 2px; justify-content: safe center; scrollbar-width: none; }
   .row::-webkit-scrollbar { display: none; }
   .chip { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px var(--line); cursor: pointer; padding: 0; }
@@ -117,11 +122,13 @@
   .seg button:active { transform: scale(.94); }
   /* 選んでいる項目の白い台。項目を替えると横へ滑る。 */
   .seg .pill {
-    position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 4);
+    position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--n, 4));
     border-radius: 17px; background: #fff; box-shadow: 0 1px 2px rgba(43, 33, 27, .14);
     transform: translateX(calc(var(--i, 0) * 100%));
-    transition: transform .26s cubic-bezier(.3, .7, .2, 1);
+    transition: transform .26s cubic-bezier(.3, .7, .2, 1), opacity .2s ease;
   }
+  /* 線を消している間は、どちらも選ばれていない見た目にする。 */
+  .seg.off .pill { opacity: 0; }
 
   #tabs {
     position: relative; display: grid; grid-template-columns: repeat(4, 1fr);
@@ -143,24 +150,25 @@
   .tab.on::before { opacity: 1; }
 
   /* ---- 写真の位置合わせ。写真を動かして、瞳を2つの丸に合わせる。 */
-  #align { position: absolute; inset: 0; z-index: 20; overflow: hidden; background: #221b17; color: #fff; }
-  #align[hidden] { display: none; }
-  #al-view { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
-  #al-photo { position: absolute; left: 0; top: 0; }
+  #align, #marks { position: absolute; inset: 0; z-index: 20; overflow: hidden; background: #221b17; color: #fff; }
+  #marks { z-index: 21; }
+  #align[hidden], #marks[hidden] { display: none; }
+  #al-view, #mk-view { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
+  #al-photo, #mk-photo { position: absolute; left: 0; top: 0; }
   .al-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; max-width: none; }
-  #al-guide { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  #al-top, #al-bottom { position: absolute; left: 0; right: 0; text-align: center; pointer-events: none; }
-  #al-top {
+  #al-guide, #mk-guide { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #al-top, #al-bottom, #mk-top, #mk-bottom { position: absolute; left: 0; right: 0; text-align: center; pointer-events: none; }
+  #al-top, #mk-top {
     top: 0; padding: calc(18px + env(safe-area-inset-top)) 16px 30px;
     background: linear-gradient(#221b17, #221b17 70%, rgba(34, 27, 23, 0));
   }
-  #al-top b { display: block; font-size: 15px; font-weight: 600; letter-spacing: .02em; }
-  #al-top span { font-size: 12px; opacity: .72; }
-  #al-bottom {
+  #al-top b, #mk-top b { display: block; font-size: 15px; font-weight: 600; letter-spacing: .02em; }
+  #al-top span, #mk-top span { font-size: 12px; opacity: .72; }
+  #al-bottom, #mk-bottom {
     bottom: 0; padding: 44px 20px calc(16px + env(safe-area-inset-bottom));
     background: linear-gradient(rgba(34, 27, 23, 0), #221b17 26%, #221b17);
   }
-  #al-bottom button { pointer-events: auto; font: inherit; cursor: pointer; transition: transform .09s ease-out, background-color .15s ease; }
+  #al-bottom button, #mk-bottom button { pointer-events: auto; font: inherit; cursor: pointer; transition: transform .09s ease-out, background-color .15s ease; }
   .al-row { display: flex; gap: 12px; justify-content: center; }
   .al-btn {
     min-width: 132px; height: 46px; padding: 0 18px; border-radius: 23px; font-size: 15px; color: #fff;
@@ -172,12 +180,21 @@
   .al-link { margin-top: 12px; padding: 8px 14px; border: 0; background: none; font-size: 12.5px; color: rgba(255, 255, 255, .72); }
   .al-link:active { color: #fff; }
 
+  /* ---- 目安を測る。印を、目頭・目尻・小鼻の端に合わせる。 */
+  .mk-kinds { display: flex; gap: 8px; justify-content: center; margin-bottom: 14px; }
+  .mk-kind {
+    min-width: 88px; height: 38px; padding: 0 12px; border-radius: 19px; font-size: 14px; color: #fff;
+    border: 1px solid rgba(255, 255, 255, .45); background: rgba(34, 27, 23, .5);
+  }
+  .mk-kind.on { border-color: #f0a35c; background: #f0a35c; color: #221b17; font-weight: 600; }
+  .mk-kind:active { transform: scale(.95); }
+
   @media (prefers-reduced-motion: reduce) {
     #strip.in, #hint.in { animation: none; }
     .tab::before, .seg .pill { transition: none; }
   }
 </style>
-  <script type="module" crossorigin src="./assets/ui-BqYq5f79.js"></script>
+  <script type="module" crossorigin src="./assets/ui-YebvecAT.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/geometry-CMKtOjPL.js">
 </head>
 <body>
@@ -226,6 +243,22 @@
         <button class="al-btn go" id="al-ok">決定</button>
       </div>
       <button class="al-link" id="al-sample">見本の顔に戻す</button>
+    </footer>
+  </section>
+
+  <section id="marks" hidden>
+    <div id="mk-view"><div id="mk-photo"></div><svg id="mk-guide" aria-hidden="true"></svg></div>
+    <header id="mk-top"><b>目頭・目尻・小鼻に、印を合わせてください</b><span id="mk-hint"></span></header>
+    <footer id="mk-bottom">
+      <div class="mk-kinds">
+        <button class="mk-kind" id="mk-inner">目頭</button>
+        <button class="mk-kind" id="mk-outer">目尻</button>
+        <button class="mk-kind" id="mk-nose">小鼻</button>
+      </div>
+      <div class="al-row">
+        <button class="al-btn" id="mk-skip">あとで</button>
+        <button class="al-btn go" id="mk-ok">決定</button>
+      </div>
     </footer>
   </section>
 

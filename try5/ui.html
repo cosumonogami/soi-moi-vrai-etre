@@ -14,15 +14,18 @@
     --accent: #c4844a;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  /* 外枠には touch-action を付けない。付けても iPhone ではボタン連打の拡大が止まらず、
-     拡大後に戻す操作だけが止まった（2026-12-13）。 */
+  /* ブラウザ側の拡大を止める。iPhone（iOS 27.2.1 の Safari）の実機で確かめた形。
+     経緯は 調査/2026-12-13_ダブルタップ拡大/記録.md。
+     ・ボタンの連打で入る拡大（ダブルタップ）は、touch-action では止まらなかった。
+       main.ts の末尾の仕組み（すばやい2回目のタップをこちらで受ける）で止める。
+     ・指2本でつまむ拡大は、touch-action: none で止まる。下の「*」の1行。
+     引き換え：万一拡大されると戻す手段がない。ページを拡大して見ることもできない。 */
   html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
-  /* ボタンを連打してもページが拡大されないようにする。
-     iPhone（iOS 27.2.1 の Safari）で確かめた結果、効くのは「触った部品そのもの」に付けた none だけだった
-     （外枠に付けても、manipulation でも止まらない。調査/2026-12-13_ダブルタップ拡大/zoomtest.html の D）。
-     そのため、ボタンの中身（矢印の絵など）と、指がずれて当たる帯のすき間にも、直接付ける。
-     写真に重なる下の段の説明文やすき間には付けない。拡大されても、そこをつまめば戻せる。 */
-  button, button *, #top, #top *, #tabs, #tabs * { touch-action: none; }
+  /* 指の動きを自前で受ける部品（写真の面、回す並び、滑らせる切り替え、位置合わせの面）。
+     ブラウザに指を横取り（移動・拡大）させない。下の「*」と重なるが、「*」を外しても
+     ここは効き続けるよう、分けて書いておく。 */
+  #cv, .picker .row, .picker .row *, .seg, .seg *, #al-view, #al-view *, #mk-view, #mk-view * { touch-action: none; }
+  * { touch-action: none; }
   body {
     font: 14px/1.5 -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
     background: var(--paper); color: var(--ink);
@@ -201,7 +204,7 @@
     .tab::before, .seg .pill { transition: none; }
   }
 </style>
-  <script type="module" crossorigin src="./assets/ui-YebvecAT.js"></script>
+  <script type="module" crossorigin src="./assets/ui-g9QzEWYr.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/geometry-CMKtOjPL.js">
 </head>
 <body>

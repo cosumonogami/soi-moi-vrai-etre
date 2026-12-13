@@ -15,8 +15,14 @@
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   /* 外枠には touch-action を付けない。付けても iPhone ではボタン連打の拡大が止まらず、
-     拡大後に戻す操作だけが止まった（2026-12-13）。止め方は確認用ページで切り分け中。 */
+     拡大後に戻す操作だけが止まった（2026-12-13）。 */
   html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+  /* ボタンを連打してもページが拡大されないようにする。
+     iPhone（iOS 27.2.1 の Safari）で確かめた結果、効くのは「触った部品そのもの」に付けた none だけだった
+     （外枠に付けても、manipulation でも止まらない。調査/2026-12-13_ダブルタップ拡大/zoomtest.html の D）。
+     そのため、ボタンの中身（矢印の絵など）と、指がずれて当たる帯のすき間にも、直接付ける。
+     写真に重なる下の段の説明文やすき間には付けない。拡大されても、そこをつまめば戻せる。 */
+  button, button *, #top, #top *, #tabs, #tabs * { touch-action: none; }
   body {
     font: 14px/1.5 -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
     background: var(--paper); color: var(--ink);

@@ -174,6 +174,7 @@
   }
   #al-top b, #mk-top b { display: block; font-size: 15px; font-weight: 600; letter-spacing: .02em; }
   #al-top span, #mk-top span { font-size: 12px; opacity: .72; }
+  #mk-top span { display: block; white-space: pre-line; }
   #al-bottom, #mk-bottom {
     bottom: 0; padding: 44px 20px calc(16px + env(safe-area-inset-bottom));
     background: linear-gradient(rgba(34, 27, 23, 0), #221b17 26%, #221b17);
@@ -190,21 +191,35 @@
   .al-link { margin-top: 12px; padding: 8px 14px; border: 0; background: none; font-size: 12.5px; color: rgba(255, 255, 255, .72); }
   .al-link:active { color: #fff; }
 
-  /* ---- 目安を測る。印を、目頭・目尻・小鼻の端に合わせる。 */
-  .mk-kinds { display: flex; gap: 8px; justify-content: center; margin-bottom: 14px; }
+  /* ---- 目安を測る。印を、目頭と目尻に合わせる。 */
+  .mk-kinds { display: flex; gap: 10px; justify-content: center; margin-bottom: 14px; }
+  /* ボタンの中の小さな絵が、見本を兼ねる（両目を描き、どの角のことかを点で示す）。 */
   .mk-kind {
-    min-width: 88px; height: 38px; padding: 0 12px; border-radius: 19px; font-size: 14px; color: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    min-width: 116px; height: 60px; padding: 0 14px; border-radius: 16px; font-size: 13.5px; color: #fff;
     border: 1px solid rgba(255, 255, 255, .45); background: rgba(34, 27, 23, .5);
   }
+  .mk-kind svg { display: block; width: 72px; height: 22px; pointer-events: none; }
+  .mk-kind svg .eye { fill: none; stroke: currentColor; stroke-width: 1.2; opacity: .75; }
+  .mk-kind svg .iris { fill: currentColor; opacity: .28; }
+  .mk-kind svg .nose { fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; opacity: .4; }
+  .mk-kind svg .dot { fill: #f0a35c; stroke: #221b17; stroke-width: 1; }
   .mk-kind.on { border-color: #f0a35c; background: #f0a35c; color: #221b17; font-weight: 600; }
+  .mk-kind.on svg .dot { fill: #221b17; stroke: none; }
   .mk-kind:active { transform: scale(.95); }
+  /* 選んだ印のまわりを拡大して映す丸。指は受けない（丸の上からなぞっても、印が動く）。 */
+  #mk-loupe {
+    position: absolute; border-radius: 50%; pointer-events: none; box-sizing: border-box;
+    border: 2px solid rgba(255, 255, 255, .9); box-shadow: 0 4px 18px rgba(0, 0, 0, .45);
+    background: #221b17;
+  }
 
   @media (prefers-reduced-motion: reduce) {
     #strip.in, #hint.in { animation: none; }
     .tab::before, .seg .pill { transition: none; }
   }
 </style>
-  <script type="module" crossorigin src="./assets/ui-g9QzEWYr.js"></script>
+  <script type="module" crossorigin src="./assets/ui-Rvpgw77i.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/geometry-CMKtOjPL.js">
 </head>
 <body>
@@ -257,13 +272,12 @@
   </section>
 
   <section id="marks" hidden>
-    <div id="mk-view"><div id="mk-photo"></div><svg id="mk-guide" aria-hidden="true"></svg></div>
-    <header id="mk-top"><b>目頭・目尻・小鼻に、印を合わせてください</b><span id="mk-hint"></span></header>
+    <div id="mk-view"><div id="mk-photo"></div><svg id="mk-guide" aria-hidden="true"></svg><canvas id="mk-loupe" aria-hidden="true"></canvas></div>
+    <header id="mk-top"><b>目頭と目尻に、印を合わせてください</b><span id="mk-hint"></span></header>
     <footer id="mk-bottom">
       <div class="mk-kinds">
-        <button class="mk-kind" id="mk-inner">目頭</button>
-        <button class="mk-kind" id="mk-outer">目尻</button>
-        <button class="mk-kind" id="mk-nose">小鼻</button>
+        <button class="mk-kind" id="mk-inner"><svg viewBox="0 0 72 22" aria-hidden="true"><path class="eye" d="M5 11Q16 1.5 27 11Q16 18 5 11ZM45 11Q56 1.5 67 11Q56 18 45 11Z"/><circle class="iris" cx="16" cy="10.2" r="4.4"/><circle class="iris" cx="56" cy="10.2" r="4.4"/><path class="nose" d="M36 6v9q0 3 -2.5 3.5"/><circle class="dot" cx="27" cy="11" r="3.3"/><circle class="dot" cx="45" cy="11" r="3.3"/></svg>目頭</button>
+        <button class="mk-kind" id="mk-outer"><svg viewBox="0 0 72 22" aria-hidden="true"><path class="eye" d="M5 11Q16 1.5 27 11Q16 18 5 11ZM45 11Q56 1.5 67 11Q56 18 45 11Z"/><circle class="iris" cx="16" cy="10.2" r="4.4"/><circle class="iris" cx="56" cy="10.2" r="4.4"/><path class="nose" d="M36 6v9q0 3 -2.5 3.5"/><circle class="dot" cx="5" cy="11" r="3.3"/><circle class="dot" cx="67" cy="11" r="3.3"/></svg>目尻</button>
       </div>
       <div class="al-row">
         <button class="al-btn" id="mk-skip">あとで</button>

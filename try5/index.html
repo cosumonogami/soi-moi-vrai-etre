@@ -14,14 +14,15 @@
     --accent: #c4844a;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  /* ブラウザ側の拡大（ダブルタップ・つまむ）は受け付けない。指の動きはすべてこちらで受ける。 */
-  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: none; }
+  /* 外枠には touch-action を付けない。付けても iPhone ではボタン連打の拡大が止まらず、
+     拡大後に戻す操作だけが止まった（2026-12-13）。止め方は確認用ページで切り分け中。 */
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
   body {
     font: 14px/1.5 -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
     background: var(--paper); color: var(--ink);
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   }
-  #app { position: relative; display: flex; flex-direction: column; height: 100dvh; max-width: 760px; margin: 0 auto; touch-action: none; }
+  #app { position: relative; display: flex; flex-direction: column; height: 100dvh; max-width: 760px; margin: 0 auto; }
 
   #top {
     display: flex; align-items: center; gap: 6px;

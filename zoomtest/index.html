@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>連打の拡大　確認用</title>
+<!--
+  iPhone の Safari で、ボタンを連打するとページが拡大される件の切り分け用。
+  アプリ（ui.html）と同じ作りのボタンを2か所に置き、条件を1つずつ変えて試す。
+
+  条件は ?c=A〜E、押したときに縮む動きは ?s=1（入）／0（切）で切り替える。
+  切り替えは読み込み直しで行う（設定を途中で差し替えない）。
+
+  A〜D では、ボタンにもページにも touch／pointer のリスナーを付けない。
+  アプリのボタンは onclick だけなので、同じにしてある。
+  拡大したかどうかは visualViewport.scale で見る。
+-->
+<style>
+  :root { --ink: #2c2420; --muted: #8a7d72; --line: #dccfc2; --paper: #fbf7f2; --accent: #c4844a; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body {
+    font: 14px/1.5 -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: var(--paper); color: var(--ink);
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  #app { position: relative; display: flex; flex-direction: column; height: 100dvh; max-width: 760px; margin: 0 auto; }
+
+  /* ---- アプリと同じ：上の段のボタン */
+  #top { display: flex; align-items: center; gap: 6px; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
+  #top .spacer { flex: 1; }
+  #top .count { font-size: 13px; font-variant-numeric: tabular-nums; }
+  .btn {
+    font: inherit; font-size: 13px; color: var(--ink);
+    padding: 7px 10px; min-height: 36px; white-space: nowrap;
+    border: 1px solid var(--line); border-radius: 18px; background: #fff; cursor: pointer;
+  }
+  .btn.round { width: 38px; padding: 0; font-size: 18px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+
+  /* ---- アプリと同じ：写真の面と、その上に重ねたボタン */
+  #stage { position: relative; flex: none; height: 120px; background: #e7dfd6; overflow: hidden; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #readout {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 6px; pointer-events: none;
+  }
+  #ro-text {
+    min-width: 168px; text-align: center; white-space: nowrap;
+    padding: 8px 16px; border-radius: 20px;
+    background: rgba(30, 24, 20, .78); color: #fff;
+    font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums;
+  }
+  .step {
+    pointer-events: auto; width: 38px; height: 38px; border-radius: 50%; border: 0;
+    background: rgba(30, 24, 20, .78); color: #fff; font: 500 20px/1 -apple-system, sans-serif; cursor: pointer;
+  }
+
+  /* ---- 押したときに縮む動き（?s=1 のときだけ） */
+  html.shrink .btn, html.shrink .step { transition: transform .09s ease-out, background-color .15s ease; }
+  html.shrink .btn:active { background: #e6d9cb; transform: scale(.93); }
+  html.shrink .step:active { background: var(--accent); transform: scale(.9); }
+
+  /* ---- 条件 */
+  html.cB, html.cB body, html.cB #app { touch-action: none; }   /* B：外枠に none（12/10〜12/13 の try5） */
+  html.cC .tb { touch-action: manipulation; }                    /* C：ボタンに manipulation */
+  html.cD .tb { touch-action: none; }                            /* D：ボタンに none */
+  /* A：何も足さない（try4）。E：A に、2回目のすばやいタップを受ける仕組みを足す。 */
+
+  /* ---- ここから下は確認用の表示。試すボタンではない。 */
+  #panel { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); }
+  #scale { display: flex; align-items: baseline; gap: 14px; font-variant-numeric: tabular-nums; }
+  #scale b { font-size: 20px; }
+  #scale.zoomed b { color: #c0392b; }
+  .pick { display: flex; gap: 6px; margin: 8px 0 4px; }
+  .pick a {
+    flex: 1; text-align: center; padding: 8px 0; border-radius: 10px; text-decoration: none;
+    border: 1px solid var(--line); background: #fff; color: var(--ink); font-weight: 600;
+  }
+  .pick a.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  #desc { margin: 4px 0 6px; font-size: 12.5px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 4px 3px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
+  th { font-weight: 500; color: var(--muted); }
+  td.name { text-align: left; }
+  td.bad { color: #c0392b; font-weight: 700; }
+  td.now { background: #f3e9dd; }
+  thead tr:first-child th { border-bottom: 0; padding-bottom: 0; }
+  th.grp { color: var(--ink); }
+  .tools { display: flex; gap: 8px; margin-top: 10px; }
+  .tools a { font-size: 12.5px; color: var(--muted); }
+  #how { margin: 0 0 6px; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <button class="btn tb" data-g="top" data-name="写真を使う">写真を使う</button>
+    <button class="btn round tb" data-g="top" data-name="−">−</button>
+    <button class="btn round tb" data-g="top" data-name="＋">＋</button>
+    <span class="spacer"></span>
+    <span class="count" id="top-count">上：0回</span>
+  </header>
+
+  <main id="stage">
+    <canvas id="cv"></canvas>
+    <div id="readout">
+      <button class="step tb" data-g="ov" data-name="−">−</button>
+      <span id="ro-text">重ね：0回</span>
+      <button class="step tb" data-g="ov" data-name="＋">＋</button>
+    </div>
+  </main>
+
+  <section id="panel">
+    <div id="scale"><span>拡大率　今 <b id="sc-now">×1.00</b></span><span>最大 <b id="sc-max">×1.00</b></span></div>
+    <div class="pick" id="pick-c"></div>
+    <div class="pick" id="pick-s"></div>
+    <p id="desc"></p>
+    <p id="how">上の段の ＋ と、写真の上の ＋ を、5回ずつすばやく押す。A〜E を順に。戻せなくなったら読み込み直してよい（記録は残る）。</p>
+    <table>
+      <thead>
+        <tr><th></th><th class="grp" colspan="2">縮む動き：入</th><th class="grp" colspan="2">縮む動き：切</th></tr>
+        <tr><th></th><th>上</th><th>重ね</th><th>上</th><th>重ね</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="tools"><a href="#" id="redo">この条件をやり直す</a><a href="#" id="clear">記録を全部消す</a></div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const CONDS = {
+    A: '何も足さない（try4 と同じ）',
+    B: '外枠に「受け付けない」（きのうまでの try5 と同じ）',
+    C: 'ボタンに直接「ダブルタップだけ止める」（manipulation）',
+    D: 'ボタンに直接「受け付けない」（none）',
+    E: '設定は A のまま、2回目のすばやいタップをこちらで受ける',
+  };
+  const q = new URLSearchParams(location.search);
+  const cond = CONDS[q.get('c')] ? q.get('c') : 'A';
+  const shrink = q.get('s') !== '0';
+  const root = document.documentElement;
+  root.classList.add('c' + cond);
+  if (shrink) root.classList.add('shrink');
+
+  const KEY = 'zoomtest-v1';
+  const id = cond + (shrink ? '1' : '0');
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
+  const save = all => { try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* 記録できなくても試せる */ } };
+  const blank = () => ({ top: 0, ov: 0, topMax: 1, ovMax: 1 });
+  let all = load();
+  let rec = Object.assign(blank(), all[id]);
+
+  const $ = s => document.getElementById(s);
+  const fmt = v => '×' + v.toFixed(2);
+  const vv = window.visualViewport;
+  const scaleNow = () => (vv ? vv.scale : 1);
+
+  // ---- 条件の切り替え。読み込み直しで行う。
+  const link = (c, s) => '?c=' + c + '&s=' + (s ? 1 : 0);
+  $('pick-c').innerHTML = Object.keys(CONDS)
+    .map(c => `<a href="${link(c, shrink)}" class="${c === cond ? 'on' : ''}">${c}</a>`).join('');
+  $('pick-s').innerHTML =
+    `<a href="${link(cond, true)}" class="${shrink ? 'on' : ''}">縮む動き：入</a>` +
+    `<a href="${link(cond, false)}" class="${shrink ? '' : 'on'}">縮む動き：切</a>`;
+  $('desc').textContent = cond + '：' + CONDS[cond] + (vv ? '' : '　※このブラウザは拡大率を測れません');
+
+  // ---- 表示
+  let lastGroup = null;
+  let prev = scaleNow();
+  let pageMax = prev;
+
+  function render() {
+    $('top-count').textContent = '上：' + rec.top + '回';
+    $('ro-text').textContent = '重ね：' + rec.ov + '回';
+    const now = scaleNow();
+    $('sc-now').textContent = fmt(now);
+    $('sc-max').textContent = fmt(pageMax);
+    $('scale').classList.toggle('zoomed', now > 1.01);
+    // 1行が1条件。升の中は「押せた回数　拡大率の最大」。拡大された升は赤くなる。
+    const rows = [];
+    for (const c of Object.keys(CONDS)) {
+      let tds = '';
+      for (const s of ['1', '0']) {
+        const r = c + s === id ? rec : all[c + s];
+        const now = c + s === id ? ' now' : '';
+        const cell = (n, m) => `<td class="${(m > 1.01 ? 'bad' : '') + now}">${n ? n + '回 ' + fmt(m) : '−'}</td>`;
+        tds += r ? cell(r.top, r.topMax) + cell(r.ov, r.ovMax) : `<td class="${now}">−</td><td class="${now}">−</td>`;
+      }
+      rows.push(`<tr><td class="name">${c}</td>${tds}</tr>`);
+    }
+    $('rows').innerHTML = rows.join('');
+  }
+
+  function store() {
+    all = load();
+    all[id] = rec;
+    save(all);
+  }
+
+  // 拡大率が上がったら、最後に押したボタンの側に付ける。
+  function sample() {
+    const now = scaleNow();
+    if (now > pageMax) pageMax = now;
+    if (now > prev + 0.005 && lastGroup) {
+      const k = lastGroup + 'Max';
+      if (now > rec[k]) { rec[k] = Math.round(now * 100) / 100; store(); }
+    }
+    prev = now;
+    render();
+  }
+  if (vv) {
+    vv.addEventListener('resize', sample);
+    vv.addEventListener('scroll', sample);
+  }
+  setInterval(sample, 150);
+
+  // ---- 試すボタン。アプリと同じく onclick だけ。
+  for (const b of document.querySelectorAll('.tb')) {
+    b.onclick = () => {
+      lastGroup = b.dataset.g;
+      rec[lastGroup] += 1;
+      store();
+      render();
+    };
+  }
+
+  // ---- E：2回目のすばやいタップを、ブラウザが拡大と受け取る前に受ける。
+  //   受けたタップからはブラウザが click を出さないので、こちらで押す。
+  if (cond === 'E') {
+    let last = 0;
+    document.addEventListener('touchend', e => {
+      const now = e.timeStamp;
+      const quick = now - last < 400;
+      last = now;
+      if (!quick || e.touches.length > 0) return;
+      e.preventDefault();
+      const b = e.target instanceof Element ? e.target.closest('button, a') : null;
+      if (b && !b.disabled) b.click();
+    }, { passive: false });
+  }
+
+  $('redo').onclick = e => {
+    e.preventDefault();
+    rec = blank(); pageMax = scaleNow(); lastGroup = null;
+    store(); render();
+  };
+  $('clear').onclick = e => {
+    e.preventDefault();
+    all = {}; save(all);
+    rec = blank(); pageMax = scaleNow(); lastGroup = null;
+    render();
+  };
+
+  render();
+})();
+</script>
+</body>
+</html>

@@ -24,6 +24,10 @@
   2回目の結果（同日）：F と H は拡大された。G は拡大されなかった。写し a・b はどちらも拡大された。
   つまり D は、ページに touch／pointer の受け手があると効かない。アプリは写真の面で指を受けるので、D は使えない。
   app/c.html は、D を外して E（すばやい2回目のタップを受ける仕組み）を入れた写し。中身は同じフォルダの「写し3_E案.patch」。
+
+  3回目の結果（同日）：写し c は、ボタンの連打で拡大されなかった。
+  app/d.html は、c に「* { touch-action: none }」を足した写し（写真以外の場所でも、つまむ拡大を止める）。
+  中身は「写し4_E案＋全体none.patch」。
 -->
 <style>
   :root { --ink: #2c2420; --muted: #8a7d72; --line: #dccfc2; --paper: #fbf7f2; --accent: #c4844a; }
@@ -129,9 +133,9 @@
     <div class="pick" id="pick-c"></div>
     <div class="pick" id="pick-s"></div>
     <p id="desc"></p>
-    <p id="how">今回は、下の「アプリの写し3」だけ。開いて、いつもどおり連打する。</p>
-    <div class="pick"><a href="app/c.html">アプリの写し3（E を入れたもの）</a></div>
-    <div class="tools"><a href="app/a.html">写し1（D 入り。拡大された）</a><a href="app/b.html">写し2（D 入り・仕掛けなし。拡大された）</a></div>
+    <p id="how">今回は、下の「アプリの写し4」だけ。写真以外の場所を、指2本でつまんでみる。</p>
+    <div class="pick"><a href="app/d.html">アプリの写し4（E ＋ つまむ拡大も止める）</a></div>
+    <div class="tools"><a href="app/c.html">写し3（E だけ）</a><a href="app/a.html">写し1</a><a href="app/b.html">写し2</a></div>
     <table>
       <thead>
         <tr><th></th><th class="grp" colspan="2">縮む動き：入</th><th class="grp" colspan="2">縮む動き：切</th></tr>

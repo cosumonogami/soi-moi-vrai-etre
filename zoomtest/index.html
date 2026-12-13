@@ -9,12 +9,17 @@
   iPhone の Safari で、ボタンを連打するとページが拡大される件の切り分け用。
   アプリ（ui.html）と同じ作りのボタンを2か所に置き、条件を1つずつ変えて試す。
 
-  条件は ?c=A〜E、押したときに縮む動きは ?s=1（入）／0（切）で切り替える。
+  条件は ?c=A〜H、押したときに縮む動きは ?s=1（入）／0（切）で切り替える。
   切り替えは読み込み直しで行う（設定を途中で差し替えない）。
 
   A〜D では、ボタンにもページにも touch／pointer のリスナーを付けない。
-  アプリのボタンは onclick だけなので、同じにしてある。
   拡大したかどうかは visualViewport.scale で見る。
+
+  1回目の結果（2026-12-13、iOS 27.2.1 の Safari）：拡大しなかったのは D と E だけ。
+  ところが、D をアプリに入れても拡大は止まらなかった。このページとアプリの違いの中に原因があるので、
+  D にアプリとの違いを1つずつ足した F・G・H を追加した。
+  app/a.html と app/b.html は、ビルドしたアプリの写し（a＝そのまま、b＝ページ全体の touchstart の受け手だけ外したもの）。
+  公開サイトの zoomtest/app/ に置く。
 -->
 <style>
   :root { --ink: #2c2420; --muted: #8a7d72; --line: #dccfc2; --paper: #fbf7f2; --accent: #c4844a; }
@@ -39,7 +44,7 @@
   .btn.round { width: 38px; padding: 0; font-size: 18px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
 
   /* ---- アプリと同じ：写真の面と、その上に重ねたボタン */
-  #stage { position: relative; flex: none; height: 120px; background: #e7dfd6; overflow: hidden; }
+  #stage { position: relative; flex: none; height: 96px; background: #e7dfd6; overflow: hidden; }
   #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   #readout {
     position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
@@ -64,8 +69,11 @@
   /* ---- 条件 */
   html.cB, html.cB body, html.cB #app { touch-action: none; }   /* B：外枠に none（12/10〜12/13 の try5） */
   html.cC .tb { touch-action: manipulation; }                    /* C：ボタンに manipulation */
-  html.cD .tb { touch-action: none; }                            /* D：ボタンに none */
-  /* A：何も足さない（try4）。E：A に、2回目のすばやいタップを受ける仕組みを足す。 */
+  html.cD .tb, html.cF .tb, html.cG .tb, html.cH .tb { touch-action: none; }   /* D：ボタンに none。F・G・H は D に1つ足したもの */
+  html.cG .tb *, html.cG #top, html.cG #top * { touch-action: none; }          /* G：上の段の帯と、その中身にも none */
+  /* A：何も足さない（try4）。E：A に、2回目のすばやいタップを受ける仕組みを足す。
+     F：D に、アプリと同じ「ページ全体の touchstart の受け手」を足す。
+     H：D に、アプリと同じ「写真の面で指を受ける仕掛け」を足す。 */
 
   /* ---- ここから下は確認用の表示。試すボタンではない。 */
   #panel { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); }
@@ -80,7 +88,7 @@
   .pick a.on { background: var(--ink); border-color: var(--ink); color: #fff; }
   #desc { margin: 4px 0 6px; font-size: 12.5px; color: var(--muted); }
   table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
-  th, td { padding: 4px 3px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
+  th, td { padding: 3px 3px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
   th { font-weight: 500; color: var(--muted); }
   td.name { text-align: left; }
   td.bad { color: #c0392b; font-weight: 700; }
@@ -89,7 +97,8 @@
   th.grp { color: var(--ink); }
   .tools { display: flex; gap: 8px; margin-top: 10px; }
   .tools a { font-size: 12.5px; color: var(--muted); }
-  #how { margin: 0 0 6px; font-size: 12.5px; }
+  #how { margin: 0 0 4px; font-size: 12.5px; }
+  #how + .pick a { font-size: 12.5px; font-weight: 500; }
 </style>
 </head>
 <body>
@@ -116,7 +125,8 @@
     <div class="pick" id="pick-c"></div>
     <div class="pick" id="pick-s"></div>
     <p id="desc"></p>
-    <p id="how">上の段の ＋ と、写真の上の ＋ を、5回ずつすばやく押す。A〜E を順に。戻せなくなったら読み込み直してよい（記録は残る）。</p>
+    <p id="how">上の ＋ と、写真の上の ＋ を、5回ずつ連打。今回は F・G・H。そのあと、下の写し1・写し2でも連打。</p>
+    <div class="pick"><a href="app/a.html">アプリの写し1（try5 と同じ）</a><a href="app/b.html">アプリの写し2（仕掛けなし）</a></div>
     <table>
       <thead>
         <tr><th></th><th class="grp" colspan="2">縮む動き：入</th><th class="grp" colspan="2">縮む動き：切</th></tr>
@@ -136,6 +146,9 @@
     C: 'ボタンに直接「ダブルタップだけ止める」（manipulation）',
     D: 'ボタンに直接「受け付けない」（none）',
     E: '設定は A のまま、2回目のすばやいタップをこちらで受ける',
+    F: 'D ＋ ページ全体の「触れたことを受け取るだけ」の仕掛け（アプリに入っている）',
+    G: 'D ＋ 上の段の帯にも「受け付けない」',
+    H: 'D ＋ 写真の面で指を受ける仕掛け（アプリに入っている）',
   };
   const q = new URLSearchParams(location.search);
   const cond = CONDS[q.get('c')] ? q.get('c') : 'A';
@@ -228,6 +241,22 @@
 
   // ---- E：2回目のすばやいタップを、ブラウザが拡大と受け取る前に受ける。
   //   受けたタップからはブラウザが click を出さないので、こちらで押す。
+  // ---- F：アプリ（main.ts）に入っているものと同じ。中身は空で、受け取るだけ。
+  if (cond === 'F') {
+    document.addEventListener('touchstart', () => { /* 何もしない */ }, { passive: true });
+  }
+
+  // ---- H：アプリが写真の面に付けている受け手と同じ種類のもの（中身は空）。
+  if (cond === 'H') {
+    const cv = $('cv');
+    cv.addEventListener('pointerdown', e => { try { cv.setPointerCapture(e.pointerId); } catch { /* 捕捉なしで続ける */ } });
+    cv.addEventListener('pointermove', () => { /* 何もしない */ });
+    cv.addEventListener('pointerup', () => { /* 何もしない */ });
+    cv.addEventListener('pointercancel', () => { /* 何もしない */ });
+    cv.addEventListener('wheel', e => e.preventDefault(), { passive: false });
+    for (const t of ['gesturestart', 'gesturechange', 'gestureend']) cv.addEventListener(t, e => e.preventDefault());
+  }
+
   if (cond === 'E') {
     let last = 0;
     document.addEventListener('touchend', e => {

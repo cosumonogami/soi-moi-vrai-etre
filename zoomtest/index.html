@@ -20,6 +20,10 @@
   D にアプリとの違いを1つずつ足した F・G・H を追加した。
   app/a.html と app/b.html は、ビルドしたアプリの写し（a＝そのまま、b＝ページ全体の touchstart の受け手だけ外したもの）。
   公開サイトの zoomtest/app/ に置く。
+
+  2回目の結果（同日）：F と H は拡大された。G は拡大されなかった。写し a・b はどちらも拡大された。
+  つまり D は、ページに touch／pointer の受け手があると効かない。アプリは写真の面で指を受けるので、D は使えない。
+  app/c.html は、D を外して E（すばやい2回目のタップを受ける仕組み）を入れた写し。中身は同じフォルダの「写し3_E案.patch」。
 -->
 <style>
   :root { --ink: #2c2420; --muted: #8a7d72; --line: #dccfc2; --paper: #fbf7f2; --accent: #c4844a; }
@@ -125,8 +129,9 @@
     <div class="pick" id="pick-c"></div>
     <div class="pick" id="pick-s"></div>
     <p id="desc"></p>
-    <p id="how">上の ＋ と、写真の上の ＋ を、5回ずつ連打。今回は F・G・H。そのあと、下の写し1・写し2でも連打。</p>
-    <div class="pick"><a href="app/a.html">アプリの写し1（try5 と同じ）</a><a href="app/b.html">アプリの写し2（仕掛けなし）</a></div>
+    <p id="how">今回は、下の「アプリの写し3」だけ。開いて、いつもどおり連打する。</p>
+    <div class="pick"><a href="app/c.html">アプリの写し3（E を入れたもの）</a></div>
+    <div class="tools"><a href="app/a.html">写し1（D 入り。拡大された）</a><a href="app/b.html">写し2（D 入り・仕掛けなし。拡大された）</a></div>
     <table>
       <thead>
         <tr><th></th><th class="grp" colspan="2">縮む動き：入</th><th class="grp" colspan="2">縮む動き：切</th></tr>

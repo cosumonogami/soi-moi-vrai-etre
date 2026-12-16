@@ -36,6 +36,13 @@
   }
   .go:active { background: #ad7039; }
   .go[disabled] { opacity: .4; cursor: default; }
+  a.go { display: inline-block; text-decoration: none; }
+  /* 2番目のボタン（印刷する）。 */
+  .go.sub { color: #c4844a; background: transparent; }
+  .go.sub:active { background: rgba(196, 132, 74, .15); }
+  #pdf-out { margin: 0 0 10px; padding: 10px 12px; border: 1px solid #cdbfb0; border-radius: 10px; background: #f3ede6; }
+  #pdf-out .opts { margin: 8px 0 0; }
+  #pdf-info.bad { color: #a8321e; }
   #msg { min-height: 22px; white-space: pre-line; }
   #msg.bad { color: #a8321e; }
   .note { font-size: 12.5px; color: #6f6156; }
@@ -77,7 +84,7 @@
     .page:last-child { break-after: auto; }
   }
 </style>
-  <script type="module" crossorigin src="./assets/print-C_JEQR7u.js"></script>
+  <script type="module" crossorigin src="./assets/print-CNDh8K3Z.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/geometry-DPmImCZN.js">
   <link rel="modulepreload" crossorigin href="./assets/sheet-BOq-9wua.js">
 </head>
@@ -94,15 +101,25 @@
       </select>
     </label>
     <label><input type="checkbox" id="sizes">大きさ違いも並べる（少し小さい・そのまま・少し大きい）</label>
-    <button class="go" id="print" disabled>印刷する</button>
+  </div>
+  <div class="opts">
+    <button class="go" id="pdf" disabled>PDF を作る</button>
+    <button class="go sub" id="print" disabled>印刷する</button>
   </div>
   <p id="msg"></p>
+  <div id="pdf-out" hidden>
+    <p id="pdf-info"></p>
+    <div class="opts">
+      <button class="go" id="pdf-share">送る・印刷する</button>
+      <a class="go sub" id="pdf-save">保存する</a>
+    </div>
+  </div>
   <p id="fit-note" class="note" hidden>画面に合わせて、紙を縮めて見せています（刷る大きさは変わりません）。指で広げると、細かい所まで見られます。</p>
   <div class="note">
     刷るときの注意
     <ul>
-      <li>印刷の設定は「実際のサイズ（100%）」にします。「用紙に合わせる」は使いません。</li>
-      <li>PDF がほしいときは、印刷の画面で「PDF として保存」を選びます。</li>
+      <li>「PDF を作る」で、実際の大きさの PDF ができます。iPhone・iPad では、こちらを使ってください。</li>
+      <li>「印刷する」は、パソコン用です。印刷の設定は「実際のサイズ（100%）」にします。iPhone・iPad で使うと、小さく刷られます。</li>
       <li>刷ったら、紙の上の黒い帯を定規で測ります。書いてある長さどおりなら、眉の大きさも正しく刷れています。</li>
       <li>紙の上では、画面より明るく見えます（肌の色が重ならないため）。</li>
     </ul>

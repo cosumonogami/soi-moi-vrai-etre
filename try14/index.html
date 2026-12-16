@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>眉シール 調整UIの試作</title>
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f6f1eb;
+    --ink: #2b211b;
+    --muted: #8a7a6d;
+    --line: #e2d8cd;
+    --accent: #c4844a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  /* ブラウザ側の拡大を止める。iPhone（iOS 27.2.1 の Safari）の実機で確かめた形。
+     経緯は 調査/2026-12-13_ダブルタップ拡大/記録.md。
+     ・ボタンの連打で入る拡大（ダブルタップ）は、touch-action では止まらなかった。
+       main.ts の末尾の仕組み（すばやい2回目のタップをこちらで受ける）で止める。
+     ・指2本でつまむ拡大は、touch-action: none で止まる。下の「*」の1行。
+     引き換え：万一拡大されると戻す手段がない。ページを拡大して見ることもできない。 */
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+  /* 指の動きを自前で受ける部品（写真の面、回す並び、滑らせる切り替え、位置合わせの面）。
+     ブラウザに指を横取り（移動・拡大）させない。下の「*」と重なるが、「*」を外しても
+     ここは効き続けるよう、分けて書いておく。 */
+  #cv, .picker .row, .picker .row *, .seg, .seg *, #al-view, #al-view *, #mk-view, #mk-view *, #cd-view, #cd-view *, #hd-cv { touch-action: none; }
+  * { touch-action: none; }
+  body {
+    font: 14px/1.5 -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: var(--paper); color: var(--ink);
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  #app { position: relative; display: flex; flex-direction: column; height: 100dvh; max-width: 760px; margin: 0 auto; }
+
+  #top {
+    display: flex; align-items: center; gap: 6px;
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+  }
+  #top .spacer { flex: 1; }
+  .btn {
+    font: inherit; font-size: 13px; color: var(--ink);
+    padding: 7px 10px; min-height: 36px; white-space: nowrap;
+    border: 1px solid var(--line); border-radius: 18px; background: #fff; cursor: pointer;
+  }
+  .btn[disabled] { opacity: .38; }
+  /* 押したことが分かるよう、少し沈んで色が変わる。 */
+  .btn, .step, .chip, .thumb, .tab, .seg button {
+    transition: transform .09s ease-out, background-color .15s ease, color .2s ease, opacity .15s ease;
+  }
+  .btn:not([disabled]):active { background: #e6d9cb; transform: scale(.93); }
+  /* 入・切を切り替えるボタン。入っている間は色が付く。 */
+  .btn.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .btn.on:not([disabled]):active { background: #ad7039; }
+  .btn.round { width: 38px; padding: 0; font-size: 18px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+
+  #stage { position: relative; flex: 1; min-height: 0; background: #e7dfd6; overflow: hidden; }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+
+  #readout {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 6px; pointer-events: none;
+  }
+  #ro-text {
+    min-width: 168px; text-align: center; white-space: nowrap;
+    padding: 8px 16px; border-radius: 20px;
+    background: rgba(30, 24, 20, .78); color: #fff;
+    font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums;
+  }
+  .step {
+    pointer-events: auto; width: 38px; height: 38px; border-radius: 50%; border: 0;
+    background: rgba(30, 24, 20, .78); color: #fff; font: 500 20px/1 -apple-system, sans-serif; cursor: pointer;
+  }
+  .step:not([disabled]):active { background: var(--accent); transform: scale(.9); }
+  .step[disabled] { opacity: .3; }
+
+  #toast {
+    position: absolute; top: 60px; left: 50%; transform: translateX(-50%);
+    padding: 8px 14px; border-radius: 16px; white-space: nowrap;
+    background: rgba(30, 24, 20, .82); color: #fff; font-size: 13px;
+    opacity: 0; transition: opacity .2s; pointer-events: none;
+  }
+  #toast.on { opacity: 1; }
+
+  /* 全画面（くらべるから入る）。ボタン類を消して、写真だけを映す。下の段は、見えなくするだけで
+     置いたままにする（眉の並びは、見えないまま動かして使う。消すと幅が測れなくなる）。 */
+  body.full #top, body.full #tabs, body.full #readout { display: none; }
+  body.full #context { visibility: hidden; pointer-events: none; }
+  #full-label {
+    display: none; position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+    padding: 6px 13px; border-radius: 14px; white-space: nowrap;
+    background: rgba(30, 24, 20, .62); color: #fff; font-size: 12.5px; font-variant-numeric: tabular-nums;
+    opacity: 0; transition: opacity .3s; pointer-events: none;
+  }
+  body.full #full-label { display: block; }
+  #full-label.on { opacity: 1; }
+
+  /* 下の段は、写真の上に半透明で重ねる。タブを替えても写真を映す場所の大きさが変わらない。 */
+  #context {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 12px 6px;
+    border-top: 1px solid rgba(226, 216, 205, .7); background: rgba(246, 241, 235, .72);
+  }
+  #hint { margin: 0; font-size: 12.5px; color: var(--muted); text-align: center; min-height: 19px; }
+  #strip { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 8px; }
+  .row.tight { gap: 6px; align-items: center; }
+  .row.tight .seg button { min-width: 78px; }
+  .row { position: relative; display: flex; gap: 8px; overflow-x: auto; padding: 3px 2px; justify-content: safe center; scrollbar-width: none; }
+  .row::-webkit-scrollbar { display: none; }
+  .chip { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px var(--line); cursor: pointer; padding: 0; }
+  .thumb { flex: none; padding: 2px; border: 1px solid var(--line); border-radius: 10px; background: #efd9c4; cursor: pointer; line-height: 0; }
+  .thumb.draft { border-style: dashed; }
+  .chip:active, .thumb:active { transform: scale(.9); }
+
+  /* 横に回して選ぶ並び。枠は中央に固定で、並びのほうが回る。
+     はみ出した分は画面の端で切れて見える（先にまだあることが分かる）。 */
+  .picker { position: relative; margin: 0 -12px; }
+  .picker .row { display: block; overflow: hidden; padding: 3px 0; touch-action: none; cursor: grab; }
+  .picker .track { position: relative; display: flex; gap: 8px; width: max-content; will-change: transform; }
+  .picker .track > * { flex: none; }
+  /* 枠の外の見本は少し薄くする。色の丸は色を見比べるものなので薄くしない。 */
+  .picker .thumb { opacity: .55; }
+  .picker .thumb.cur { opacity: 1; }
+  .sel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+  .sel.for-thumb { border: 2.5px solid var(--accent); border-radius: 11px; }
+  .sel.for-chip { border-radius: 50%; box-shadow: 0 0 0 2.5px var(--accent); }
+
+  /* タブを替えたとき、下の中身を少し下から浮かび上がらせる。 */
+  @keyframes ctx-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  #strip.in, #hint.in { animation: ctx-in .24s cubic-bezier(.2, .7, .2, 1) both; }
+  .thumb canvas { width: 88px; height: 32px; display: block; }
+  /* 選ぶの見本は、眉の形の型抜きに色を流し込んで見せる。色を替えても描き直さずに済む。 */
+  .thumb .ink {
+    width: 88px; height: 32px; display: block; background: var(--tint, #3d2008);
+    -webkit-mask: var(--m, none) center / contain no-repeat; mask: var(--m, none) center / contain no-repeat;
+  }
+
+  /* 「整える」の中の切り替え */
+  .seg { position: relative; display: flex; flex: none; padding: 3px; border-radius: 20px; background: #eadfd3; }
+  .seg button {
+    position: relative; font: inherit; font-size: 13px; color: var(--muted);
+    flex: 1 1 0; min-width: 72px; min-height: 34px; padding: 0;
+    border: 0; border-radius: 17px; background: none; cursor: pointer;
+  }
+  .seg button.on { color: var(--ink); font-weight: 600; }
+  .seg button:active { transform: scale(.94); }
+  /* 選んでいる項目の白い台。項目を替えると横へ滑る。 */
+  .seg .pill {
+    position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--n, 4));
+    border-radius: 17px; background: #fff; box-shadow: 0 1px 2px rgba(43, 33, 27, .14);
+    transform: translateX(calc(var(--i, 0) * 100%));
+    transition: transform .26s cubic-bezier(.3, .7, .2, 1), opacity .2s ease;
+  }
+  /* 線を消している間は、どちらも選ばれていない見た目にする。 */
+  .seg.off .pill { opacity: 0; }
+
+  #tabs {
+    position: relative; display: grid; grid-template-columns: repeat(4, 1fr);
+    padding: 0 4px env(safe-area-inset-bottom); background: #fff; border-top: 1px solid var(--line);
+  }
+  .tab {
+    font: inherit; font-size: 14px; color: var(--muted); white-space: nowrap; padding: 0;
+    min-height: 52px; border: 0; background: none; cursor: pointer;
+  }
+  .tab.on { color: var(--ink); font-weight: 600; }
+  .tab:active { background: #f4ede5; }
+  /* 選んでいるタブの線。横には動かさず、その場でふっと出て、ふっと消える。
+     線が滑って移動すると、つまみを引っぱっているように見えてしまう。 */
+  .tab { position: relative; }
+  .tab::before {
+    content: ""; position: absolute; top: -1px; left: 0; right: 0; height: 2.5px;
+    background: var(--accent); opacity: 0; transition: opacity .22s ease;
+  }
+  .tab.on::before { opacity: 1; }
+
+  /* ---- 写真の位置合わせ。写真を動かして、瞳を2つの丸に合わせる。 */
+  #align, #marks, #hide, #card { position: absolute; inset: 0; z-index: 20; overflow: hidden; background: #221b17; color: #fff; }
+  #marks, #hide, #card { z-index: 21; }
+  #align[hidden], #marks[hidden], #hide[hidden], #card[hidden] { display: none; }
+  #hd-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  #al-view, #mk-view, #cd-view { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
+  #al-photo, #mk-photo, #cd-photo { position: absolute; left: 0; top: 0; }
+  .al-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; max-width: none; }
+  #al-guide, #mk-guide, #cd-guide { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #al-top, #al-bottom, #mk-top, #mk-bottom, #hd-top, #hd-bottom, #cd-top, #cd-bottom { position: absolute; left: 0; right: 0; text-align: center; pointer-events: none; }
+  #al-top, #mk-top, #hd-top, #cd-top {
+    top: 0; padding: calc(18px + env(safe-area-inset-top)) 16px 30px;
+    background: linear-gradient(#221b17, #221b17 70%, rgba(34, 27, 23, 0));
+  }
+  #al-top b, #mk-top b, #hd-top b, #cd-top b { display: block; font-size: 15px; font-weight: 600; letter-spacing: .02em; }
+  #al-top span, #mk-top span, #hd-top span, #cd-top span { font-size: 12px; opacity: .72; }
+  #al-top span, #mk-top span, #hd-top span, #cd-top span { display: block; white-space: pre-line; }
+  #al-bottom, #mk-bottom, #hd-bottom, #cd-bottom {
+    bottom: 0; padding: 44px 20px calc(16px + env(safe-area-inset-bottom));
+    background: linear-gradient(rgba(34, 27, 23, 0), #221b17 26%, #221b17);
+  }
+  #al-bottom button, #mk-bottom button, #hd-bottom button, #cd-bottom button { pointer-events: auto; font: inherit; cursor: pointer; transition: transform .09s ease-out, background-color .15s ease; }
+  .al-row { display: flex; gap: 12px; justify-content: center; }
+  .al-btn {
+    min-width: 132px; height: 46px; padding: 0 18px; border-radius: 23px; font-size: 15px; color: #fff;
+    border: 1px solid rgba(255, 255, 255, .55); background: none;
+  }
+  .al-btn.go { border-color: var(--accent); background: var(--accent); font-weight: 600; }
+  .al-btn:active { transform: scale(.95); background: rgba(255, 255, 255, .12); }
+  .al-btn.go:active { background: #ad7039; }
+  .al-link { margin-top: 12px; padding: 8px 14px; border: 0; background: none; font-size: 12.5px; color: rgba(255, 255, 255, .72); }
+  .al-link:active { color: #fff; }
+  /* 瞳の画面の下の、小さな入口の並び。 */
+  .al-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 4px; margin-top: 10px; }
+  .al-links .al-link { margin-top: 0; }
+  .al-link.key { color: #f0a35c; }
+  .al-btn[disabled] { opacity: .38; }
+
+  /* ---- 目安を測る。印を、目頭と目尻に合わせる。 */
+  .mk-kinds { display: flex; gap: 10px; justify-content: center; margin-bottom: 14px; }
+  /* ボタンの中の小さな絵が、見本を兼ねる（両目を描き、どの角のことかを点で示す）。 */
+  .mk-kind {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    min-width: 116px; height: 60px; padding: 0 14px; border-radius: 16px; font-size: 13.5px; color: #fff;
+    border: 1px solid rgba(255, 255, 255, .45); background: rgba(34, 27, 23, .5);
+  }
+  .mk-kind svg { display: block; width: 72px; height: 22px; pointer-events: none; }
+  .mk-kind svg .eye { fill: none; stroke: currentColor; stroke-width: 1.2; opacity: .75; }
+  .mk-kind svg .iris { fill: currentColor; opacity: .28; }
+  .mk-kind svg .nose { fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; opacity: .4; }
+  .mk-kind svg .dot { fill: #f0a35c; stroke: #221b17; stroke-width: 1; }
+  .mk-kind.on { border-color: #f0a35c; background: #f0a35c; color: #221b17; font-weight: 600; }
+  .mk-kind.on svg .dot { fill: #221b17; stroke: none; }
+  .mk-kind:active { transform: scale(.95); }
+  /* 選んだ印のまわりを拡大して映す丸。指は受けない（丸の上からなぞっても、印が動く）。 */
+  #mk-loupe, #cd-loupe {
+    position: absolute; border-radius: 50%; pointer-events: none; box-sizing: border-box;
+    border: 2px solid rgba(255, 255, 255, .9); box-shadow: 0 4px 18px rgba(0, 0, 0, .45);
+    background: #221b17;
+  }
+
+  /* ---- カードで測る。線を、カードの左右のはしに合わせる。 */
+  #cd-read { margin: 0 0 12px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #cd-read.bad { color: #ffb4a0; font-weight: 400; }
+  /* やり方の説明と、測ったあとの知らせ。 */
+  .ci-pic { display: block; flex: none; width: 150px; height: 104px; margin: 10px auto 2px; }
+  .ci-steps { flex: none; margin: 6px 0 0; padding: 0 0 0 1.5em; text-align: left; font-size: 13.5px; line-height: 1.6; }
+  .ci-now { flex: none; margin: 0 0 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .ci-now[hidden], .dc-close[hidden] { display: none; }
+  .ci-big { display: block; flex: none; margin: 6px 0 2px; font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ci-big small { font-size: 16px; font-weight: 600; }
+  /* 押すものは縦に並べる（文が長いので）。 */
+  .ci-acts { display: flex; flex: none; flex-direction: column; gap: 8px; }
+  .ci-acts .btn { min-height: 46px; font-size: 15px; border-radius: 23px; }
+  .ci-acts .btn[hidden], .al-link[hidden] { display: none; }
+  .ci-links { display: flex; flex: none; flex-wrap: wrap; justify-content: center; gap: 0 4px; }
+
+  /* ---- この眉で決める。シートに入れる眉と組数を選んで、店に送る。 */
+  #decide, #card-intro, #card-done {
+    position: absolute; inset: 0; z-index: 22; display: flex; align-items: center; justify-content: center;
+    padding: 12px; background: rgba(34, 27, 23, .55);
+  }
+  #decide[hidden], #card-intro[hidden], #card-done[hidden] { display: none; }
+  #card-intro .dc-card, #card-done .dc-card { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  #card-intro .dc-card, #card-intro .dc-card *, #card-done .dc-card, #card-done .dc-card * { touch-action: pan-y; }
+  .dc-card {
+    display: flex; flex-direction: column; width: 100%; max-width: 400px; max-height: 100%;
+    padding: 18px 16px 8px; border-radius: 18px; text-align: center;
+    background: #fff; box-shadow: 0 8px 30px rgba(0, 0, 0, .3);
+  }
+  .dc-card > b { display: block; font-size: 16px; }
+  #dc-sum { margin: 4px 0 8px; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  /* シートの埋まり具合。 */
+  .dc-bar { flex: none; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  #dc-fill { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--accent); transition: width .2s ease; }
+  /* 眉の一覧。多いときは、ここだけ縦に動かせる（ページのほかの場所は、指で動かせないようにしてある）。 */
+  #dc-list {
+    flex: 1 1 auto; min-height: 0; margin: 10px -4px 0; padding: 0 4px; overflow-y: auto;
+    overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  }
+  #dc-list, #dc-list * { touch-action: pan-y; }
+  .dc-row { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); text-align: left; }
+  .dc-row:last-child { border-bottom: 0; }
+  .dc-row .thumb { cursor: default; }
+  .dc-row .thumb canvas { display: block; width: 88px; height: 32px; }
+  .dc-name { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dc-name small { display: block; font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+  .dc-step {
+    flex: none; width: 38px; height: 38px; padding: 0; border-radius: 50%; border: 1px solid var(--line);
+    background: #fff; color: var(--ink); font: 500 20px/1 -apple-system, sans-serif; cursor: pointer;
+    transition: transform .09s ease-out, background-color .15s ease, opacity .15s ease;
+  }
+  .dc-step:not([disabled]):active { background: #e6d9cb; transform: scale(.9); }
+  .dc-step[disabled] { opacity: .3; }
+  .dc-n { flex: none; width: 24px; text-align: center; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .dc-n.zero { color: var(--muted); font-weight: 400; }
+  .dc-note { flex: none; margin: 8px 0 10px; font-size: 12px; color: var(--muted); text-align: left; }
+  /* コピーできなかったときだけ出す。長押しで選んで写せる（ページのほかの場所は選べない）。 */
+  #dc-code {
+    flex: none; max-height: 76px; overflow-y: auto; margin-bottom: 10px; padding: 8px 10px; border-radius: 10px;
+    background: var(--paper); border: 1px solid var(--line); text-align: left; white-space: pre-wrap; word-break: break-all;
+    font: 12px/1.5 ui-monospace, "SF Mono", Menlo, monospace;
+    -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; touch-action: pan-y;
+  }
+  #dc-code[hidden] { display: none; }
+  .dc-card .al-row { flex: none; }
+  .dc-card .al-row .btn { min-width: 124px; min-height: 44px; font-size: 15px; border-radius: 22px; }
+  .dc-close { flex: none; margin-top: 4px; padding: 10px 18px; border: 0; background: none; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; }
+  .dc-close:active { color: var(--ink); }
+
+  @media (prefers-reduced-motion: reduce) {
+    #strip.in, #hint.in { animation: none; }
+    .tab::before, .seg .pill { transition: none; }
+  }
+</style>
+  <script type="module" crossorigin src="./assets/ui-DN7JQVM1.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/geometry-DPmImCZN.js">
+  <link rel="modulepreload" crossorigin href="./assets/sheet-BOq-9wua.js">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <button class="btn" id="btn-photo">写真を使う</button>
+    <button class="btn round" id="zoom-out" aria-label="写真を縮小">−</button>
+    <button class="btn round" id="zoom-in" aria-label="写真を拡大">＋</button>
+    <span class="spacer"></span>
+    <button class="btn" id="btn-reset">リセット</button>
+    <button class="btn round" id="btn-undo" aria-label="もどす" title="もどす">
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+    </button>
+    <button class="btn round" id="btn-redo" aria-label="すすむ" title="すすむ">
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>
+    </button>
+  </header>
+
+  <main id="stage">
+    <canvas id="cv"></canvas>
+    <div id="readout">
+      <button class="step" id="minus" aria-label="1段階下げる">−</button>
+      <span id="ro-text"></span>
+      <button class="step" id="plus" aria-label="1段階上げる">＋</button>
+    </div>
+    <div id="toast"></div>
+    <div id="full-label"></div>
+    <section id="context">
+      <div id="strip"></div>
+      <p id="hint"></p>
+    </section>
+  </main>
+
+  <nav id="tabs">
+    <button class="tab" id="tab-pick">選ぶ</button>
+    <button class="tab" id="tab-fit">合わせる</button>
+    <button class="tab" id="tab-tune">整える</button>
+    <button class="tab" id="tab-cmp">くらべる</button>
+  </nav>
+
+  <section id="align" hidden>
+    <div id="al-view"><div id="al-photo"></div><svg id="al-guide" aria-hidden="true"></svg></div>
+    <header id="al-top"><b>瞳を2つの丸に合わせてください</b><span id="al-sub">指1本で動かす　指2本で拡大・回転</span></header>
+    <footer id="al-bottom">
+      <div class="al-row">
+        <button class="al-btn" id="al-other">別の写真</button>
+        <button class="al-btn go" id="al-ok">決定</button>
+      </div>
+      <div class="al-links">
+        <button class="al-link key" id="al-card">カードで測る</button>
+        <button class="al-link" id="al-sample">見本の顔に戻す</button>
+      </div>
+    </footer>
+  </section>
+
+  <section id="card" hidden>
+    <div id="cd-view"><div id="cd-photo"></div><svg id="cd-guide" aria-hidden="true"></svg><canvas id="cd-loupe" aria-hidden="true"></canvas></div>
+    <header id="cd-top"><b>カードの左右のはしに、線を合わせてください</b><span>どこをなぞっても、近いほうの線が動きます</span></header>
+    <footer id="cd-bottom">
+      <p id="cd-read"></p>
+      <div class="al-row">
+        <button class="al-btn" id="cd-skip">やめる</button>
+        <button class="al-btn go" id="cd-ok">決定</button>
+      </div>
+    </footer>
+  </section>
+
+  <section id="marks" hidden>
+    <div id="mk-view"><div id="mk-photo"></div><svg id="mk-guide" aria-hidden="true"></svg><canvas id="mk-loupe" aria-hidden="true"></canvas></div>
+    <header id="mk-top"><b>目頭と目尻に、印を合わせてください</b><span id="mk-hint"></span></header>
+    <footer id="mk-bottom">
+      <div class="mk-kinds">
+        <button class="mk-kind" id="mk-inner"><svg viewBox="0 0 72 22" aria-hidden="true"><path class="eye" d="M5 11Q16 1.5 27 11Q16 18 5 11ZM45 11Q56 1.5 67 11Q56 18 45 11Z"/><circle class="iris" cx="16" cy="10.2" r="4.4"/><circle class="iris" cx="56" cy="10.2" r="4.4"/><path class="nose" d="M36 6v9q0 3 -2.5 3.5"/><circle class="dot" cx="27" cy="11" r="3.3"/><circle class="dot" cx="45" cy="11" r="3.3"/></svg>目頭</button>
+        <button class="mk-kind" id="mk-outer"><svg viewBox="0 0 72 22" aria-hidden="true"><path class="eye" d="M5 11Q16 1.5 27 11Q16 18 5 11ZM45 11Q56 1.5 67 11Q56 18 45 11Z"/><circle class="iris" cx="16" cy="10.2" r="4.4"/><circle class="iris" cx="56" cy="10.2" r="4.4"/><path class="nose" d="M36 6v9q0 3 -2.5 3.5"/><circle class="dot" cx="5" cy="11" r="3.3"/><circle class="dot" cx="67" cy="11" r="3.3"/></svg>目尻</button>
+      </div>
+      <div class="al-row">
+        <button class="al-btn" id="mk-skip">あとで</button>
+        <button class="al-btn go" id="mk-ok">決定</button>
+      </div>
+    </footer>
+  </section>
+
+  <section id="hide" hidden>
+    <canvas id="hd-cv"></canvas>
+    <header id="hd-top"><b>自分の眉を、囲みで隠してください</b><span>指1本で動かす　指2本で大きさ・回転</span></header>
+    <footer id="hd-bottom">
+      <div class="al-row">
+        <button class="al-btn" id="hd-skip">隠さない</button>
+        <button class="al-btn go" id="hd-ok">決定</button>
+      </div>
+      <button class="al-link" id="hd-reset">最初の位置にもどす</button>
+    </footer>
+  </section>
+
+  <section id="decide" hidden>
+    <div class="dc-card" role="dialog" aria-labelledby="dc-title">
+      <b id="dc-title">シートに入れる眉</b>
+      <p id="dc-sum"></p>
+      <div class="dc-bar"><span id="dc-fill"></span></div>
+      <div id="dc-list"></div>
+      <p class="dc-note">＋ で組数（左右で1組）を入れて、お店の人に送ってください。送るのは形・色・大きさだけで、顔写真は入りません。</p>
+      <div id="dc-code" hidden></div>
+      <div class="al-row">
+        <button class="btn" id="dc-copy">コピー</button>
+        <button class="btn on" id="dc-share">送る</button>
+      </div>
+      <button class="dc-close" id="dc-close">閉じる</button>
+    </div>
+  </section>
+
+  <section id="card-intro" hidden>
+    <div class="dc-card" id="ci-body" role="dialog" aria-labelledby="ci-title">
+      <b id="ci-title">カードで測ると、より正確になります</b>
+      <svg class="ci-pic" viewBox="0 0 150 104" aria-hidden="true">
+        <path d="M75 6C44 6 30 28 30 58c0 28 20 44 45 44s45-16 45-44C120 28 106 6 75 6Z" fill="#f3e3d3" stroke="#b9a48f" stroke-width="1.2"/>
+        <path d="M41 70q10-7 22 0M87 70q12-7 22 0" fill="none" stroke="#6b5444" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M43 82q9-6 18 0q-9 5-18 0ZM89 82q9-6 18 0q-9 5-18 0Z" fill="#fff" stroke="#6b5444" stroke-width="1"/>
+        <circle cx="52" cy="82" r="2.6" fill="#3b2c25"/><circle cx="98" cy="82" r="2.6" fill="#3b2c25"/>
+        <rect x="36" y="20" width="78" height="44" rx="4" fill="#fff" stroke="#c4834a" stroke-width="2"/>
+        <path d="M44 31h30M44 39h18" stroke="#e2d2c2" stroke-width="3" stroke-linecap="round"/>
+        <path d="M36 12v8M114 12v8M39 13h72M43 10l-4 3 4 3M107 10l4 3-4 3" fill="none" stroke="#c4834a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <ol class="ci-steps">
+        <li>カードを、眉のすぐ上のおでこに横向きに当てて、正面から写真を撮ります。</li>
+        <li>その写真で、瞳とカードのはしを合わせます。</li>
+        <li>そのあと、眉を試す写真を選びます。</li>
+      </ol>
+      <p class="dc-note">カードは、クレジットカード・交通系ICカード・免許証など（どれも同じ大きさ）。番号のない面で大丈夫です。左右のはしを、指で隠さないでください。<br>測るのは1回だけ。この端末が覚えます。写真は、この端末の外へ出ません。</p>
+      <p class="ci-now" id="ci-now" hidden></p>
+      <div class="ci-acts">
+        <button class="btn on" id="ci-pick">カードの写真を撮る・選ぶ</button>
+        <button class="btn" id="ci-skip">測らずに進む</button>
+      </div>
+      <div class="ci-links">
+        <button class="dc-close" id="ci-forget" hidden>覚えた値を消す</button>
+        <button class="dc-close" id="ci-close">やめる</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="card-done" hidden>
+    <div class="dc-card" role="dialog" aria-labelledby="cdn-title">
+      <b id="cdn-title">瞳の間を測りました</b>
+      <span class="ci-big"><span id="cdn-mm"></span><small>mm</small></span>
+      <p class="dc-note">この端末が覚えました。これからは、写真で瞳を合わせるだけで、眉の大きさがより正確になります。<br>次は、眉を試す写真（カードなし）を選んでください。</p>
+      <div class="ci-acts">
+        <button class="btn on" id="cdn-pick">眉を試す写真を選ぶ</button>
+      </div>
+      <div class="ci-links">
+        <button class="dc-close" id="cdn-back">線を合わせ直す</button>
+        <button class="dc-close" id="cdn-later">あとで選ぶ</button>
+      </div>
+    </div>
+  </section>
+
+  <input type="file" id="file" accept="image/*" hidden>
+</div>
+</body>
+</html>
